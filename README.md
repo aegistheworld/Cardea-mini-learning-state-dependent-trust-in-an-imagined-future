@@ -88,15 +88,3 @@ Port the working mechanism to a Franka task in Isaac Lab (GPU-parallel envs) —
 ## Big Step 13 — Reproducibility packaging
 
 Repo, README a stranger can run, configs, seeds, logs, scripts, results tables, plots. Nothing exists unless a stranger can re-run it.
-
----
-
-## Big Step 14 — Write-up + evidence video
-
-Short report: claim, method, results, ablations, limitations. Video shows the arm actually doing the task and the γ moving with phases — evidence, not a stunt.
-
----
-
-## Big Step 15 — Publish & iterate
-
-GitHub + video + short post. Collect feedback, note what surprised us, pick the next paper.
