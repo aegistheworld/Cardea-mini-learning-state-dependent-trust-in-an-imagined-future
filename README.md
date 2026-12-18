@@ -72,5 +72,3 @@ Wan2.2-TI2V-5B backbone; 4×B200 training; real dual-arm robot; published-baseli
 - v1.0 — §4 testbed + success predicate fixed (Stack Bowls Three, thresholds above); §6 falsifiers fixed.
 
 ---
-
-**Next move = Step 1:** resource & risk plan + the `EXPERIMENTS.md` ledger skeleton (pre-registered rows for the Step 7 sweep and the Step 9 comparison). Say **Step 1** and I'll write it.
