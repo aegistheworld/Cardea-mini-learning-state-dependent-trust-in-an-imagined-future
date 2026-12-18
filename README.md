@@ -1,74 +1,52 @@
 **Project:** Cardea-mini — learning state-dependent trust in an imagined future
 **Date:** 2026-12-18 · **Version:** 1.0 · **Changes after this point require a new version entry**
 
----
+Big Step 0 — Project charter (problem statement)
+Write the one-page falsifiable claim: "optimal reliance γ is state-dependent; a gate learned from binary success captures it; adaptive beats fixed γ." Define metrics, falsifier, deliverables, and what counts as failure. Nothing runs before this exists.
 
-## 1. Thesis
-A robot policy that can dial how much it trusts its own predicted future — and learns that dial from success alone — beats policies that always trust it or never trust it.
+Big Step 1 — Resource & risk plan + experiment log
+Decide what fits the 21 GB card; lock fallbacks (latent future not pixels, small model); create EXPERIMENTS.md — every change gets: plain description, reason, prediction, result. No silent changes, ever.
 
-## 2. Hypotheses
-- **H1 (founding observation):** the optimal reliance γ* on the imagined future varies across states/phases within one task; it is not a constant.
-- **H2 (learned gate):** a gate policy learned only from binary episode success beats the best fixed γ and at least matches a per-task oracle fixed γ.
+Big Step 2 — Environment verification
+Confirm env_isaacsim6, MuJoCo, torch, CUDA, GPU memory in practice. Run a trivial sim step + a trivial forward pass. Nothing about Cardea yet — just prove the floor is solid.
 
-## 3. Operational definitions
-- **State (c_k):** observation at the start of an action chunk.
-- **Imagined future (F):** the model's own predicted latent tokens, generated from current observation.
-- **Reliance γ:** scalar ∈ [0,1]; attention share from action tokens A to future tokens F. γ=0 → never looks (video-free). γ=1 → full attention (joint-modeling).
-- **Success:** binary predicate at episode end (defined in §4).
+Big Step 3 — Testbed task construction
+Pick one task (arm push-to-goal or Push-T-like), define binary success, define the phase structure (reach → contact → push → align), run a scripted/random baseline and record its success rate. The task must be hard enough that phases matter.
 
-## 4. Testbed — Stack Bowls Three (single-arm MuJoCo)
+Big Step 4 — Expert trajectories
+Generate demonstrations from a scripted expert (not learned). These are the training data for the action head. Check coverage of all phases and failure modes.
 
-**Environment.** MuJoCo; one 7-DOF arm (Franka Panda, menagerie model); three identical bowls (rim-graspable, radius 7.5 cm, height 5 cm) on a table; one target pad (15 cm square) marked at a fixed location.
+Big Step 5 — Model architecture v1
+Build the small joint model: context tokens C, predicted future tokens F (the "imagination"), action chunk A, the Cardea attention mask, and the gate γ as a log-bias on A→F. Keep it minimal and readable.
 
-**Objects & order.** Fixed order: bowl A → B → C. Stack = A rests on the target pad; B supported by A; C supported by B (nesting or rim-stack both allowed).
+Big Step 6 — Endpoint training + mechanism verification
+Train backbone only at γ∈{0,1} (p=0.5). Then verify the mechanism: attention-share formula m(γ), exact endpoint equivalence, interpolation probe (actions move smoothly from γ=0 to γ=1). If the math doesn't match reality, stop and fix.
 
-**Observation.** Low-res RGB frame (84×84×3) + proprioceptive vector (joint positions, gripper state, end-effector pose). Fixed instruction string: “stack the three bowls”.
+Big Step 7 — Founding observation test (the critical gate)
+Sweep γ∈{0, 0.25, 0.5, 0.75, 1} per state/phase and map optimal γ. Does optimal γ actually vary? If no → diagnose (task too flat? future too weak?) and fix before building the gate. This is the make-or-break step.
 
-**Action.** 7-DOF joint-position deltas + 1 gripper command; control rate 20 Hz; **action chunk = 8 steps (0.4 s)**; future prediction horizon = **25 steps (1.25 s)**, represented as **2 predicted latent future frames**.
+Big Step 8 — Gate policy training
+Tiny two-level gate (sigmoid(ξ)·min(1,e^u)), trained on frozen backbone from binary success (GRPO/REINFORCE). Verify stability (global term learns, chunk term doesn't drift/saturate).
 
-**Horizon.** 600 control steps (30 s). Episode ends at success or horizon.
+Big Step 9 — Main evaluation
+Compare adaptive γ vs fixed γ=0, γ=1, and per-task oracle fixed γ, across multiple seeds. Report mean ± variance, per-task and per-phase. This is the headline result.
 
-**Phases (analysis labels only, never gate supervision):** reach → grasp → lift → transport → align → place → release → retreat, repeated ×3. Phase labels derived heuristically from gripper state + object height + contact — used only for diagnostics.
+Big Step 10 — Ablations / breaking matrix
+One change at a time, logged: per-layer gate vs single scalar; remove the min asymmetry; different gate functions; different training schedules; gate from uncertainty instead of RL; MoE swap; future representation variants. Each with a prediction and a verdict.
 
-**Success predicate (binary, formal):**
-Stacked iff for i ∈ {B, C}:
-1. lateral offset between bowl i and bowl i−1 centers ≤ **0.025 m**,
-2. bowl i base z ≥ bowl i−1 base z + **0.01 m**,
-3. tilt of bowl i ≤ **10°**,
-4. bowl i in contact with bowl i−1 and **not** in contact with the table.
+Big Step 11 — Diagnostics
+Analyze when imagination is wrong: correlate future-prediction error/uncertainty with success; failure taxonomy; phase-γ curves. This is the deepest scientific output.
 
-Plus: bowl A center within **0.02 m** of target pad center and in table contact.
-**Stability:** predicate holds for the final **20 consecutive control steps (1 s)**.
-**Success = all above true at episode end.**
+Big Step 12 — Isaac Lab scale validation
+Port the working mechanism to a Franka task in Isaac Lab (GPU-parallel envs) — confirms it isn't a toy artifact and gives stable RL groups.
 
-**Task validity check (Step 3):** random-policy success must be ~0%; scripted expert must reach ≈100%; phase histogram must be non-degenerate. If random > 10%, task is void.
+Big Step 13 — Reproducibility packaging
+Repo, README a stranger can run, configs, seeds, logs, scripts, results tables, plots. Nothing exists unless a stranger can re-run it.
 
-## 5. Baselines
-1. Fixed γ = 0 (never trust)
-2. Fixed γ = 1 (always trust)
-3. **Oracle fixed γ** per task, chosen with hindsight on evaluation scenes
-4. **Adaptive gate** (ours)
+Big Step 14 — Write-up + evidence video
+Short report: claim, method, results, ablations, limitations. Video shows the arm actually doing the task and the γ moving with phases — evidence, not a stunt.
 
-Diagnostic stress task (later): a precision task analogous to Press Stapler, where the fixed-video-free policy should dominate.
+Big Step 15 — Publish & iterate
+GitHub + video + short post. Collect feedback, note what surprised us, pick the next paper.
 
-## 6. Falsifiers (pre-registered, not edited later)
-- **H1 rejected** if, across the 5-point sweep γ ∈ {0, 0.25, 0.5, 0.75, 1}, the per-phase optimal γ has overlapping 95% bootstrap CIs across all phases **and** a single best global fixed γ is within 5 points of the per-phase oracle. → Do not build the gate; diagnose (future quality, phase observability).
-- **H1 supported** if ≥2 phases have distinct optimal γ (non-overlapping CIs) **and** per-phase oracle exceeds the best single fixed γ by ≥ 5 points.
-- **H2 rejected** if adaptive ≤ best fixed endpoint, or adaptive < oracle by > 5 points (CIs non-overlapping).
-- **H2 supported** if adaptive > both endpoints (non-overlapping CIs) **and** adaptive ≥ oracle − 2 points (non-inferiority).
-- **Inconclusive** counts as failure to reject; written as such, never massaged.
-
-## 7. Metrics & statistics
-- Primary: binary success rate, **≥3 seeds**, **100 eval episodes per condition per seed** (=300 per condition), mean ± std with bootstrap 95% CIs; paired comparisons use identical eval scenes.
-- Secondary: measured attention share vs closed-form `m(γ)`; interpolation monotonicity across γ; phase-γ curves; gate trajectory over episodes.
-
-## 8. Not in scope (declared)
-Wan2.2-TI2V-5B backbone; 4×B200 training; real dual-arm robot; published-baseline table (SFT, flow-RL, Temporal Ratio, NoiseGate, CFG-between-ends); pixel-space future video.
-
-## 9. Deliverables
-`CHARTER.md` · repo + README (stranger-runnable) · plots (attention share, action interpolation, per-phase γ*, adaptive vs fixed) · short report with limitations · evidence video with γ overlaid across phases.
-
-## 10. Change log
-- v1.0 — §4 testbed + success predicate fixed (Stack Bowls Three, thresholds above); §6 falsifiers fixed.
-
----
+Order rationale: Steps 0–2 are foundations; 3–4 are the world; 5–6 are the machine; 7 is the scientific gate; 8–9 are the proof; 10–12 are the mastery; 13–15 are the legend layer.
